@@ -363,17 +363,30 @@ Checks worth doing:
 
 ```bash
 # settle the invoice created above (amount = its computed total)
-curl -s -XPOST $BASE/reglements -H 'Content-Type: application/json' \
+# the optional Idempotency-Key makes retries safe: a matching replay returns
+# 200 with the original row instead of creating a duplicate
+curl -s -XPOST $BASE/reglements \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: settle-demo-1' \
   -d "{\"montantPaye\":14.85,\"montantRestant\":0,\"payee\":true,\"dateReglement\":\"2025-03-05\",\"factureId\":$IID}"
 
 curl -s $BASE/reglements
 curl -s $BASE/reglements/facture/$IID
 
-# revenue over a period (sum of paid amounts)
+# amounts above invoiceTotal - alreadyPaid are rejected with 409
+
+# revenue over a period (sum of active, non-archived settlements)
 curl -s "$BASE/reglements/revenue?startDate=2025-01-01&endDate=2025-12-31"
 
-# recovery rate = paid / invoiced for the period
+# recovery rate = settled / invoiced for the period
 curl -s $BASE/facture/pourcentageRecouvrement/2025-01-01/2025-12-31
+
+# DELETE is a soft reversal: the row becomes REVERSED and drops out of lists
+# and revenue by default; a second DELETE returns 409
+curl -s -XDELETE $BASE/reglements/1
+curl -s "$BASE/reglements?includeReversed=true"
+
+# reconciliation splits invoiced, settled, outstanding, active and reversed
+curl -s "$BASE/internal/v1/settlements/reconciliation?startDate=2025-01-01&endDate=2025-12-31"
 ```
 
 On the pristine dataset: revenue `87.5`, recovery rate `85.78432`.

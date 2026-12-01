@@ -12,6 +12,7 @@
     { "key": "productId", "value": "1" },
     { "key": "stockId", "value": "1" },
     { "key": "cqrsInvoiceId", "value": "replace-with-id-from-create" },
+    { "key": "settlementId", "value": "replace-with-id-from-create" },
     { "key": "startDate", "value": "2026-01-01" },
     { "key": "endDate", "value": "2026-12-31" }
   ],
@@ -175,14 +176,58 @@
       "name": "07 - Settlements and reporting",
       "item": [
         {
-          "name": "List settlements",
+          "name": "Create settlement (idempotent; replay returns 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "postman-settlement-1" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montantPaye\": 10.0,\n  \"montantRestant\": 0.0,\n  \"payee\": false,\n  \"dateReglement\": \"2026-06-05\",\n  \"factureId\": {{cqrsInvoiceId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/reglements"
+          }
+        },
+        {
+          "name": "List settlements (active only)",
           "request": { "method": "GET", "url": "{{baseUrl}}/reglements" }
+        },
+        {
+          "name": "List settlements (include reversed)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/reglements?includeReversed=true"
+          }
+        },
+        {
+          "name": "Reverse settlement (soft delete, expect 204 then 409)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/reglements/{{settlementId}}"
+          }
+        },
+        {
+          "name": "Revenue",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/reglements/revenue?startDate={{startDate}}&endDate={{endDate}}"
+          }
         },
         {
           "name": "Recovery rate (legacy route routed to Payment)",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/facture/pourcentageRecouvrement/{{startDate}}/{{endDate}}"
+          }
+        },
+        {
+          "name": "Reconciliation (internal)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/internal/v1/settlements/reconciliation?startDate={{startDate}}&endDate={{endDate}}"
           }
         }
       ]

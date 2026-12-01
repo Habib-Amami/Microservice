@@ -47,7 +47,7 @@ class PaymentRuntimeEndpointTest {
     @Test
     void settlementEndpointsRespondOverEmbeddedServer() throws Exception {
         when(invoiceClient.getPaymentEligibility(9L))
-                .thenReturn(new InvoiceEligibilityResponse(9L, true, null));
+                .thenReturn(new InvoiceEligibilityResponse(9L, true, null, 25.0f));
         when(invoiceClient.getInvoiceTotal(
                 java.time.LocalDate.parse("2026-06-01"),
                 java.time.LocalDate.parse("2026-06-30")))
@@ -76,12 +76,36 @@ class PaymentRuntimeEndpointTest {
         assertThat(recoveryRate.statusCode()).isEqualTo(200);
         assertThat(Float.parseFloat(recoveryRate.body())).isBetween(53.9f, 54.1f);
         assertThat(request("DELETE", "/reglements/" + settlementId, null).statusCode()).isEqualTo(204);
+
+        HttpResponse<String> reversed = request("GET", "/reglements/" + settlementId, null);
+        assertThat(reversed.statusCode()).isEqualTo(200);
+        assertThat(reversed.body())
+                .contains("\"status\":\"REVERSED\"")
+                .contains("\"reversalReason\":\"REVERSED_BY_CLIENT\"");
+        assertThat(request("GET", "/reglements", null).body())
+                .doesNotContain("\"idReglement\":" + settlementId);
+        assertThat(request("GET", "/reglements?includeReversed=true", null).body())
+                .contains("\"idReglement\":" + settlementId);
+        float revenueAfterReversal = Float.parseFloat(request(
+                "GET", "/reglements/revenue?startDate=2026-06-01&endDate=2026-06-30", null).body());
+        assertThat(revenueAfterReversal).isZero();
+
+        HttpResponse<String> reconciliation = request("GET",
+                "/internal/v1/settlements/reconciliation?startDate=2026-06-01&endDate=2026-06-30",
+                null);
+        assertThat(reconciliation.statusCode()).isEqualTo(200);
+        JsonNode report = objectMapper.readTree(reconciliation.body());
+        assertThat(report.get("settledTotal").floatValue()).isZero();
+        assertThat(report.get("reversedSettlements").asInt()).isEqualTo(1);
+        assertThat(report.get("recoveryRate").floatValue()).isZero();
+
+        assertThat(request("DELETE", "/reglements/" + settlementId, null).statusCode()).isEqualTo(409);
     }
 
     @Test
     void rejectsArchivedInvoiceAndUnavailableProcurement() throws Exception {
         when(invoiceClient.getPaymentEligibility(10L))
-                .thenReturn(new InvoiceEligibilityResponse(10L, false, "INVOICE_ARCHIVED"));
+                .thenReturn(new InvoiceEligibilityResponse(10L, false, "INVOICE_ARCHIVED", 5.0f));
         HttpResponse<String> archived = request("POST", "/reglements",
                 "{\"montantPaye\":1,\"montantRestant\":0,\"payee\":true,"
                         + "\"dateReglement\":\"2026-06-05\",\"factureId\":10}");

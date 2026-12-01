@@ -3,6 +3,7 @@ package org.example.achat.payment.api;
 import org.example.achat.payment.application.InvoiceNotEligibleException;
 import org.example.achat.payment.application.InvoiceNotFoundException;
 import org.example.achat.payment.application.InvoiceServiceUnavailableException;
+import org.example.achat.payment.application.SettlementConflictException;
 import org.example.achat.payment.application.SettlementNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -25,6 +26,11 @@ public class SettlementExceptionHandler {
 
     @ExceptionHandler(InvoiceNotEligibleException.class)
     public ProblemDetail handleInvoiceNotEligible(InvoiceNotEligibleException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(SettlementConflictException.class)
+    public ProblemDetail handleSettlementConflict(SettlementConflictException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 

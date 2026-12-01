@@ -64,12 +64,12 @@ class InvoiceClientContractTest {
     @Test
     void readsPaymentEligibilityUsingTheProcurementPathAndJsonNames() {
         PROCUREMENT.respond("GET", "/internal/v1/invoices/9/payment-eligibility", 200, """
-                {"invoiceId":9,"eligible":true,"reasonCode":null}
+                {"invoiceId":9,"eligible":true,"reasonCode":null,"invoiceTotal":25.5}
                 """);
 
         InvoiceEligibilityResponse response = invoiceClient.getPaymentEligibility(9L);
 
-        assertThat(response).isEqualTo(new InvoiceEligibilityResponse(9L, true, null));
+        assertThat(response).isEqualTo(new InvoiceEligibilityResponse(9L, true, null, 25.5f));
         StubHttpServer.Request request = PROCUREMENT.onlyRequest();
         assertThat(request.method()).isEqualTo("GET");
         assertThat(request.path()).isEqualTo("/internal/v1/invoices/9/payment-eligibility");

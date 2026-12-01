@@ -28,5 +28,12 @@ id into the `cqrsInvoiceId` variable before running the get/archive requests.
 `PUT .../archive` returns `204` the first time and `409` on a repeat, as
 documented in [docs/MICROSERVICES-IMPLEMENTATION-STATUS.md](../docs/MICROSERVICES-IMPLEMENTATION-STATUS.md).
 
+The settlement folder shows the Payment correctness rules: `POST /reglements`
+sends an `Idempotency-Key` (a matching replay returns `200`, a reused key with
+another payload returns `409`), `DELETE /reglements/{{settlementId}}` is a soft
+reversal (`204`, then `409`), and `includeReversed=true` reveals reversed rows.
+Copy the created settlement id into the `settlementId` variable before
+reversing it.
+
 Write requests mutate the demo databases. Use `scripts/compose-stack.sh reset`
 to start from an empty seeded state.

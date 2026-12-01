@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import org.example.achat.payment.api.dto.SettlementRequest;
 import org.example.achat.payment.api.dto.SettlementResponse;
 import org.example.achat.payment.application.SettlementApplicationService;
+import org.example.achat.payment.application.SettlementWriteResult;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,8 +24,9 @@ public class SettlementController {
     }
 
     @GetMapping
-    public List<SettlementResponse> findAll() {
-        return service.findAll();
+    public List<SettlementResponse> findAll(
+            @RequestParam(defaultValue = "false") boolean includeReversed) {
+        return service.findAll(includeReversed);
     }
 
     @GetMapping("/{reglementId}")
@@ -33,8 +35,13 @@ public class SettlementController {
     }
 
     @PostMapping
-    public ResponseEntity<SettlementResponse> create(@Valid @RequestBody SettlementRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
+    public ResponseEntity<SettlementResponse> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SettlementRequest request) {
+        SettlementWriteResult result = service.create(request, idempotencyKey);
+        return ResponseEntity
+                .status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(result.settlement());
     }
 
     @PutMapping("/{reglementId}")
@@ -46,13 +53,15 @@ public class SettlementController {
 
     @DeleteMapping("/{reglementId}")
     public ResponseEntity<Void> delete(@PathVariable Long reglementId) {
-        service.delete(reglementId);
+        service.reverse(reglementId);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/facture/{factureId}")
-    public List<SettlementResponse> findByInvoice(@PathVariable Long factureId) {
-        return service.findByInvoice(factureId);
+    public List<SettlementResponse> findByInvoice(
+            @PathVariable Long factureId,
+            @RequestParam(defaultValue = "false") boolean includeReversed) {
+        return service.findByInvoice(factureId, includeReversed);
     }
 
     @GetMapping("/revenue")

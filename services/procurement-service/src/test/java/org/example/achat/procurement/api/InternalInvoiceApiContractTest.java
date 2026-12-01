@@ -39,19 +39,20 @@ class InternalInvoiceApiContractTest {
     @Test
     void exposesPaymentEligibilityForAnEligibleInvoice() throws Exception {
         when(queries.paymentEligibility(9L))
-                .thenReturn(new InvoicePaymentEligibilityResponse(9L, true, null));
+                .thenReturn(new InvoicePaymentEligibilityResponse(9L, true, null, 25.5f));
 
         mockMvc.perform(get("/internal/v1/invoices/9/payment-eligibility"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.invoiceId").value(9))
                 .andExpect(jsonPath("$.eligible").value(true))
+                .andExpect(jsonPath("$.invoiceTotal").value(25.5))
                 .andExpect(content().string(containsString("\"reasonCode\":null")));
     }
 
     @Test
     void exposesTheReasonCodeForAnArchivedInvoice() throws Exception {
         when(queries.paymentEligibility(9L))
-                .thenReturn(new InvoicePaymentEligibilityResponse(9L, false, "INVOICE_ARCHIVED"));
+                .thenReturn(new InvoicePaymentEligibilityResponse(9L, false, "INVOICE_ARCHIVED", 25.5f));
 
         mockMvc.perform(get("/internal/v1/invoices/9/payment-eligibility"))
                 .andExpect(status().isOk())

@@ -57,7 +57,8 @@ public class InvoiceQueryService {
         return new InvoicePaymentEligibilityResponse(
                 invoiceId,
                 eligible,
-                eligible ? null : "INVOICE_ARCHIVED");
+                eligible ? null : "INVOICE_ARCHIVED",
+                invoice.getMontantFacture());
     }
 
     public InvoiceTotalResponse totalForPaymentReporting(LocalDate startDate, LocalDate endDate) {
