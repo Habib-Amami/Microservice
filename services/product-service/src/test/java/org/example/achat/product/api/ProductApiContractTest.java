@@ -65,6 +65,21 @@ class ProductApiContractTest {
     }
 
     @Test
+    void returnsAProductByIdWithTheShapeUsedByRemoteCallers() throws Exception {
+        when(productService.findById(7L))
+                .thenReturn(new ProductResponse(7L, "P-7", "Paper", 2.5f, 3L, 2L));
+
+        mockMvc.perform(get("/produits/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idProduit").value(7))
+                .andExpect(jsonPath("$.codeProduit").value("P-7"))
+                .andExpect(jsonPath("$.libelleProduit").value("Paper"))
+                .andExpect(jsonPath("$.prix").value(2.5))
+                .andExpect(jsonPath("$.stockId").value(3))
+                .andExpect(jsonPath("$.categorieProduitId").value(2));
+    }
+
+    @Test
     void createsProductInAStockAndPreservesLegacyCreatedStatus() throws Exception {
         when(creationService.create(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ProductResponse(8L, "P-8", "Pen", 1.25f, 3L, null));

@@ -1,6 +1,6 @@
 # Microservices Implementation Status
 
-**Evidence date:** 2026-11-20
+**Evidence date:** 2026-12-01
 
 **Scope:** All six business services are implemented and routed through the
 API Gateway; the legacy monolith has been removed from the repository. The
@@ -14,7 +14,7 @@ current stack also includes three cross-cutting capabilities:
 - **Zipkin** distributed tracing, replacing Jaeger, plus Prometheus/Grafana
   and Loki/Promtail in the default Compose profile.
 
-**Current validation:** 88 Maven tests across seven modules and 6 frontend
+**Current validation:** 105 Maven tests across seven modules and 6 frontend
 tests pass. The full Compose stack was built and exercised end to end: 27/27
 gateway smoke checks, 10/10 Prometheus targets up, Zipkin receiving spans from
 all nine instrumented services, and the CQRS command/query flow returning
@@ -44,12 +44,12 @@ authoritative current state.
 
 | Service | Local port / Eureka ID | Logical database | Implemented endpoints / scope | Dependencies | Build and test evidence |
 |---|---|---|---|---|---|
-| Product | `8082` / `product-service` | `product_db` | `GET/POST /produits`, `GET/PUT/DELETE /produits/{id}`, `GET/POST /categories-produits`, `GET/PUT/DELETE /categories-produits/{id}`. `POST /produits` requires `stockId` (`400` when missing): Product validates the stock with Inventory, creates the catalog row, then registers the assignment before responding (`404` unknown stock, `503` unavailable Inventory). All Inventory calls go through `InventoryResilienceGateway` (3 attempts/500 ms retry, 5 req/s rate limit, circuit breaker, typed fallback); the assignment sends a freshly generated UUID `Idempotency-Key` so retries of a lost response replay safely, and a failed assignment rolls the catalog row back. Product stores the `stockId` pushed by Inventory as a read projection. | MySQL + Flyway; Config Client; Eureka Client; Feign/LoadBalancer to Inventory through the Resilience4j gateway. | `./mvnw -B -ntp verify` — **31 run, 0 failed**. |
-| Inventory | `8083` / `inventory-service` | `inventory_db` | `/stocks/**` CRUD, `PUT /produits/{productId}/stock/{stockId}` and `DELETE /produits/{productId}/stock` (unassign). The assignment route accepts an optional `Idempotency-Key`: a repeated key for the same product/stock replays the result without re-writing or re-pushing the projection, and reuse for a different assignment returns `409`. After saving/clearing an assignment it pushes the `stockId` (or null) to Product's internal projection endpoint (best-effort; failures are logged). Stock deletion drops stale assignments and still returns `409` for live assignments. Advanced positions, movements, reservations and receiving are not implemented. | MySQL + Flyway V1–V2 (V2: `assignment_idempotency_keys` with a unique key); Config Client; Eureka Client; Feign/LoadBalancer to Product. | `./mvnw -B -ntp verify` — **26 run, 0 failed**. |
-| Supplier | `8084` / `supplier-service` | `supplier_db` | `/fournisseurs/**`; `/secteurs-activite/**`; supplier/sector CRUD and sector assignment; `GET /internal/v1/suppliers/{supplierId}` reference lookup. | MySQL + Flyway; Config Client; Eureka Client; no outgoing Feign. | `./mvnw -B -ntp verify` — **6 run, 0 failed**. |
-| User | `8085` / `user-service` | `user_db` | `/operateurs/**` profile CRUD; `GET /internal/v1/operators/{operatorId}` reference lookup. Passwords are stored as encoded verifiers and never returned. `factureIds` remains in the legacy response but is empty. No login/JWT/authorization implementation. | MySQL + Flyway; Config Client; Eureka Client; Spring Security Crypto; no outgoing Feign. | `./mvnw -B -ntp verify` — **3 run, 0 failed**. |
-| Procurement | `8086` / `procurement-service` | `procurement_db` | Legacy invoice paths, archive, query by supplier, operator assignment, product snapshots and typed `detailsFacture` responses. **CQRS API under `/cqrs/factures`** (gateway path `/api/cqrs/factures/**`): `POST` dispatches `CreateInvoiceCommand` → `InvoiceCreatedEvent` → projector → `202 {id}`; `GET` and `GET /{id}` answer `FindAllInvoicesQuery` / `FindInvoiceByIdQuery` from the read model; `PUT /{id}/archive` dispatches `ArchiveInvoiceCommand` → `InvoiceArchivedEvent` (`204`, `409` if already archived, `404` if unknown). Internal APIs: `GET /internal/v1/invoices/{id}/payment-eligibility`, `GET /internal/v1/invoices/total`. Recovery-rate path is routed to Payment at the Gateway. | MySQL + Flyway V1–V4 (V3 projections, V4 Axon JPA tables); Axon Server in Compose (`axon.axonserver.enabled=true`), in-memory store for host/tests; Config Client; Eureka Client; Feign/LoadBalancer to Product, Supplier, User. No Procurement→Payment or Procurement→Inventory call. | `./mvnw -B -ntp verify` — **9 run, 0 failed** (aggregate test + end-to-end CQRS endpoint test + legacy contract/runtime tests). |
-| Payment | `8087` / `payment-service` | `payment_db` | `/reglements/**` settlement list/detail/create/update/delete, invoice lookup and revenue; writes validate invoice existence/archive state via Procurement. Legacy `/facture/pourcentageRecouvrement/{startDate}/{endDate}` is served by Payment. `GET /internal/v1/settlements/revenue` remains available. | MySQL + Flyway; Config Client; Eureka Client; OpenFeign/LoadBalancer to Procurement for eligibility and active invoice totals. One-way dependency. | `./mvnw -B -ntp verify` — **6 run, 0 failed**. |
+| Product | `8082` / `product-service` | `product_db` | `GET/POST /produits`, `GET/PUT/DELETE /produits/{id}`, `GET/POST /categories-produits`, `GET/PUT/DELETE /categories-produits/{id}`. `POST /produits` requires `stockId` (`400` when missing): Product validates the stock with Inventory, creates the catalog row, then registers the assignment before responding (`404` unknown stock, `503` unavailable Inventory). All Inventory calls go through `InventoryResilienceGateway` (3 attempts/500 ms retry, 5 req/s rate limit, circuit breaker, typed fallback); the assignment sends a freshly generated UUID `Idempotency-Key` so retries of a lost response replay safely, and a failed assignment rolls the catalog row back. Product stores the `stockId` pushed by Inventory as a read projection. | MySQL + Flyway; Config Client; Eureka Client; Feign/LoadBalancer to Inventory through the Resilience4j gateway. | `./mvnw -B -ntp verify` — **34 run, 0 failed**. |
+| Inventory | `8083` / `inventory-service` | `inventory_db` | `/stocks/**` CRUD, `PUT /produits/{productId}/stock/{stockId}` and `DELETE /produits/{productId}/stock` (unassign). The assignment route accepts an optional `Idempotency-Key`: a repeated key for the same product/stock replays the result without re-writing or re-pushing the projection, and reuse for a different assignment returns `409`. After saving/clearing an assignment it pushes the `stockId` (or null) to Product's internal projection endpoint (best-effort; failures are logged). Stock deletion drops stale assignments and still returns `409` for live assignments. Advanced positions, movements, reservations and receiving are not implemented. | MySQL + Flyway V1–V2 (V2: `assignment_idempotency_keys` with a unique key); Config Client; Eureka Client; Feign/LoadBalancer to Product. | `./mvnw -B -ntp verify` — **28 run, 0 failed**. |
+| Supplier | `8084` / `supplier-service` | `supplier_db` | `/fournisseurs/**`; `/secteurs-activite/**`; supplier/sector CRUD and sector assignment; `GET /internal/v1/suppliers/{supplierId}` reference lookup. | MySQL + Flyway; Config Client; Eureka Client; no outgoing Feign. | `./mvnw -B -ntp verify` — **7 run, 0 failed**. |
+| User | `8085` / `user-service` | `user_db` | `/operateurs/**` profile CRUD; `GET /internal/v1/operators/{operatorId}` reference lookup. Passwords are stored as encoded verifiers and never returned. `factureIds` remains in the legacy response but is empty. No login/JWT/authorization implementation. | MySQL + Flyway; Config Client; Eureka Client; Spring Security Crypto; no outgoing Feign. | `./mvnw -B -ntp verify` — **4 run, 0 failed**. |
+| Procurement | `8086` / `procurement-service` | `procurement_db` | Legacy invoice paths, archive, query by supplier, operator assignment, product snapshots and typed `detailsFacture` responses. **CQRS API under `/cqrs/factures`** (gateway path `/api/cqrs/factures/**`): `POST` dispatches `CreateInvoiceCommand` → `InvoiceCreatedEvent` → projector → `202 {id}`; `GET` and `GET /{id}` answer `FindAllInvoicesQuery` / `FindInvoiceByIdQuery` from the read model; `PUT /{id}/archive` dispatches `ArchiveInvoiceCommand` → `InvoiceArchivedEvent` (`204`, `409` if already archived, `404` if unknown). Internal APIs: `GET /internal/v1/invoices/{id}/payment-eligibility`, `GET /internal/v1/invoices/total`. Recovery-rate path is routed to Payment at the Gateway. | MySQL + Flyway V1–V4 (V3 projections, V4 Axon JPA tables); Axon Server in Compose (`axon.axonserver.enabled=true`), in-memory store for host/tests; Config Client; Eureka Client; Feign/LoadBalancer to Product, Supplier, User. No Procurement→Payment or Procurement→Inventory call. | `./mvnw -B -ntp verify` — **16 run, 0 failed** (aggregate test, end-to-end CQRS endpoint test, legacy contract/runtime tests and consumer/provider contract tests). |
+| Payment | `8087` / `payment-service` | `payment_db` | `/reglements/**` settlement list/detail/create/update/delete, invoice lookup and revenue; writes validate invoice existence/archive state via Procurement. Legacy `/facture/pourcentageRecouvrement/{startDate}/{endDate}` is served by Payment. `GET /internal/v1/settlements/revenue` remains available. | MySQL + Flyway; Config Client; Eureka Client; OpenFeign/LoadBalancer to Procurement for eligibility and active invoice totals. One-way dependency. | `./mvnw -B -ntp verify` — **9 run, 0 failed** (consumer-side Payment→Procurement contract test included). |
 
 All modules target Java **21**, Spring Boot **4.0.9** and Spring Cloud
 **2025.1.4**. Each service has an independent Maven POM, wrapper, README,
@@ -128,14 +128,37 @@ Server: export is disabled and Procurement uses the in-memory buses.
 | Module | Command | Tests |
 |---|---|---:|
 | infrastructure | `./mvnw -B -ntp verify` | 7 |
-| product-service | `./mvnw -B -ntp verify` | 31 |
-| inventory-service | `./mvnw -B -ntp verify` | 26 |
-| supplier-service | `./mvnw -B -ntp verify` | 6 |
-| user-service | `./mvnw -B -ntp verify` | 3 |
-| procurement-service | `./mvnw -B -ntp verify` | 9 |
-| payment-service | `./mvnw -B -ntp verify` | 6 |
-| **Maven total** | | **88 passed** |
+| product-service | `./mvnw -B -ntp verify` | 34 |
+| inventory-service | `./mvnw -B -ntp verify` | 28 |
+| supplier-service | `./mvnw -B -ntp verify` | 7 |
+| user-service | `./mvnw -B -ntp verify` | 4 |
+| procurement-service | `./mvnw -B -ntp verify` | 16 |
+| payment-service | `./mvnw -B -ntp verify` | 9 |
+| **Maven total** | | **105 passed** |
 | frontend | `npm ci && npm run build && npm test -- --watch=false` | 6 passed (2 files) |
+
+### Cross-service contract tests
+
+Every Feign client now has both sides of its HTTP contract locked:
+
+| Consumer | Provider endpoint | Consumer test | Provider test |
+|---|---|---|---|
+| Payment `InvoiceClient` | Procurement `/internal/v1/invoices/{id}/payment-eligibility`, `/internal/v1/invoices/total` | `InvoiceClientContractTest` | `InternalInvoiceApiContractTest` |
+| Procurement `ProductClient` | Product `GET /produits/{id}` | `ProcurementClientContractTest` | `ProductApiContractTest` |
+| Procurement `SupplierClient` | Supplier `GET /internal/v1/suppliers/{id}` | `ProcurementClientContractTest` | `SupplierReferenceApiContractTest` |
+| Procurement `OperatorClient` | User `GET /internal/v1/operators/{id}` | `ProcurementClientContractTest` | `OperatorReferenceApiContractTest` |
+| Product `InventoryClient` | Inventory `GET /stocks/{id}`, `PUT /produits/{id}/stock/{id}` | `InventoryClientContractTest` | `StockControllerTest` |
+| Inventory `ProductClient` | Product `GET /produits/{id}` | `InventoryProductClientContractTest` | `ProductApiContractTest` |
+| Inventory `ProductStockProjectionClient` | Product `PUT /internal/v1/products/{id}/stock` | `InventoryProductClientContractTest` | `ProductApiContractTest` |
+
+Consumer tests start a local JDK HTTP stub and let the real Spring Cloud
+OpenFeign encoder/decoder build and decode the request, so path, query, header,
+body and JSON field drift fails the build. They also pin the ISO date format
+used by Payment's invoice-total query and the `Idempotency-Key` header on the
+inventory assignment. Provider tests exercise the controller with MockMvc.
+Runtime `lb://` resolution is verified separately by the Compose
+load-balancing check (`scripts/compose-stack.sh lb`); these tests intentionally
+do not require Eureka or MySQL.
 
 Compose verification: `docker compose config --quiet` passed; 27/27 backend
 smoke checks passed after `scripts/seed-demo.py --force`; all default-profile
@@ -168,11 +191,13 @@ returned the five projected invoices.
    but the draft/submit/approve/reject/cancel lifecycle, approval policy,
    audit trail, purchase-order receiving linkage and migration of legacy
    invoice-line data are not.
-4. **Cross-service contract readiness:** Feign calls have caller-side H2 tests
-   with providers mocked, but lack live provider-consumer contract tests,
-   authentication and runtime Eureka verification. Procurement→Inventory
-   remains deferred because the receipt/quantity-adjustment contract is not
-   approved.
+4. **Cross-service contract readiness:** All seven Feign clients now have
+   consumer-side tests with real Feign encoding/decoding against a local HTTP
+   stub and provider-side MockMvc contract tests. Runtime Eureka/LoadBalancer
+   resolution is covered by the Compose load-balancing check. Authentication,
+   service identity and a shared contract-test tool such as Pact or Spring
+   Cloud Contract are not in place. Procurement→Inventory remains deferred
+   because the receipt/quantity-adjustment contract is not approved.
 5. **Payment correctness:** Settlement writes fail closed for
    missing/archived invoices and when Procurement is unavailable. The
    eligibility rule does not validate outstanding balance; there is no
