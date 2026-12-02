@@ -1,6 +1,6 @@
 # Microservices Implementation Status
 
-**Evidence date:** 2026-12-01
+**Evidence date:** 2026-12-02
 
 **Scope:** All six business services are implemented and routed through the
 API Gateway; the legacy monolith has been removed from the repository. The
@@ -18,14 +18,29 @@ current stack also includes three cross-cutting capabilities:
 tests pass. The Payment correctness work is covered by
 `PaymentCorrectnessTest` (real HTTP against H2) and
 `PaymentSchemaMigrationTest` (Flyway V1–V2 against MySQL 8.4 via
-Testcontainers). The last full-stack run (2026-11-20) built and exercised the
-whole Compose stack: 27/27 gateway smoke checks, 10/10 Prometheus targets up,
-Zipkin receiving spans from all nine instrumented services, and the CQRS
-command/query flow returning `202/200/200/204/409/404` as designed. The gateway
-limiter allowed 20 requests in a one-second window and rejected the next 10 with
-`429` and `X-RateLimit-*` headers; the inventory idempotency flow replayed a
-repeated key and returned `409` for a conflicting reuse. Re-run the settlement
-smoke after deploying this change. See
+Testcontainers). On **2026-12-02** the full Compose stack was rebuilt and
+re-run end to end:
+
+- The seeder created 2 suppliers, 2 products, 2 stocks, 2 invoices and 2
+  settlements; the new balance cap accepted both seeded amounts (invoice
+  totals 52.5 and 49.5).
+- Settlement smoke: idempotent create `201`, matching replay `200` with the
+  same id, conflicting key reuse `409`, overpay `409`, exact payment `201`,
+  reversal `204` then `409`, default lists hide reversed rows,
+  `includeReversed=true` shows them, and revenue/reconciliation exclude
+  reversed settlements.
+- Archiving an invoice dropped its settlement from revenue (`87.5 → 35.0`) and
+  its total from reconciliation (`102.0 → 49.5`); restoring it returned both
+  to `87.5`/`102.0`.
+- Flyway V1–V2 applied on live MySQL, including the unique idempotency index.
+- 19/19 routed reads returned `200`, `/api/internal/**` was rejected with
+  `404`, and the CQRS flow returned `202/200/204/409/404`.
+- Eureka listed 7 applications, Prometheus scraped 10/10 targets, Zipkin
+  listed 9 services, and Payment Swagger returned `200`.
+
+The earlier 2026-11-20 run also verified the gateway limiter (20 requests
+allowed, next 10 rejected with `429` and `X-RateLimit-*`) and the inventory
+idempotency replay/`409` flow. See
 [docs/DOCKER-COMPOSE.md](DOCKER-COMPOSE.md) for the Compose runbook and
 [docs/RUN-LOCAL.md](RUN-LOCAL.md) for the host-based flow. Axon Server backup,
 restore, replay, retention, schema-evolution, token/DLQ, store-ownership and
@@ -163,23 +178,24 @@ Runtime `lb://` resolution is verified separately by the Compose
 load-balancing check (`scripts/compose-stack.sh lb`); these tests intentionally
 do not require Eureka or MySQL.
 
-Compose verification (last full-stack run, 2026-11-20):
-`docker compose config --quiet` passed; 27/27 backend smoke checks passed after
-`scripts/seed-demo.py --force`; all default-profile containers healthy; Zipkin
-listed all nine instrumented services; Axon Server contained the `default`
-context; Resilience4j metrics were exposed on Product's `/actuator/metrics`. The
-load-balancing check scaled `product-service` to two replicas, confirmed 2
-Eureka registrations and a 10/10 split of 20 tagged GETs across the replicas,
-then restored the single-instance stack.
-`compose.lb.yml` validated with `docker compose config`.
+Compose verification (2026-12-02): `docker compose config --quiet` passed; the
+full stack was rebuilt from the current sources, all application containers
+reported healthy, and `scripts/seed-demo.py` loaded the pristine dataset. The
+settlement, archive-exclusion and CQRS checks listed above passed; Zipkin
+listed nine services, Prometheus scraped 10/10 targets, and Axon Server health
+was `UP` with the CQRS create/archive flow working. `compose.lb.yml` validated
+with `docker compose config`. The load-balancing check was last exercised on
+2026-11-20: it scaled `product-service` to two replicas, confirmed 2 Eureka
+registrations and a 10/10 split of 20 tagged GETs, then restored the
+single-instance stack.
 
-Additional checks after the hardening work: 30 rapid gateway requests yielded
-20 `200` + 10 `429` with `X-RateLimit-Limit: 20`; a product creation wrote a UUID
-row to `inventory_db.assignment_idempotency_keys`; replaying the same key on
-`PUT /produits/{id}/stock/{stockId}` returned `200` without a new row, and
+Earlier hardening checks (2026-11-20): 30 rapid gateway requests yielded
+20 `200` + 10 `429` with `X-RateLimit-Limit: 20`; a product creation wrote a
+UUID row to `inventory_db.assignment_idempotency_keys`; replaying the same key
+on `PUT /produits/{id}/stock/{stockId}` returned `200` without a new row, and
 reusing it for another stock returned `409`. The Axon Server volume map was
-corrected to persist its control DB, events and raft log in named volumes;
-the existing event history was preserved and `GET /api/cqrs/factures` still
+corrected to persist its control DB, events and raft log in named volumes; the
+existing event history was preserved and `GET /api/cqrs/factures` still
 returned the five projected invoices.
 
 ## Known gaps and cutover blockers

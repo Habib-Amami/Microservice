@@ -8,6 +8,7 @@
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "gatewayUrl", "value": "http://localhost:8080" },
     { "key": "productUrl", "value": "http://localhost:8082" },
+    { "key": "paymentUrl", "value": "http://localhost:8087" },
     { "key": "supplierId", "value": "1" },
     { "key": "productId", "value": "1" },
     { "key": "stockId", "value": "1" },
@@ -224,10 +225,10 @@
           }
         },
         {
-          "name": "Reconciliation (internal)",
+          "name": "Reconciliation (internal, direct to payment-service)",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/internal/v1/settlements/reconciliation?startDate={{startDate}}&endDate={{endDate}}"
+            "url": "{{paymentUrl}}/internal/v1/settlements/reconciliation?startDate={{startDate}}&endDate={{endDate}}"
           }
         }
       ]

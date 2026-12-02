@@ -162,7 +162,37 @@ curl -i -X PUT http://localhost:8083/produits/1/stock/2 \
   -H 'Idempotency-Key: demo-key-123'   # conflict: 409
 ```
 
-### 4.3 Axon Server state
+### 4.3 Payment settlement correctness
+
+Settlement writes are capped by the invoice's outstanding balance and can be
+made idempotent with an optional `Idempotency-Key`. `DELETE` is a soft reversal,
+and revenue/reconciliation exclude reversed settlements and archived invoices.
+`GET /internal/v1/settlements/reconciliation` is internal-only; call
+payment-service directly because the gateway rejects `/api/internal/**`.
+
+```bash
+API=http://localhost:8080/api
+PAY=http://localhost:8087
+
+# invoice 2 has 14.5 outstanding in the seeded dataset
+CREATED=$(curl -s -XPOST $API/reglements -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: demo-settle-1' \
+  -d '{"montantPaye":10,"montantRestant":4.5,"payee":false,"dateReglement":"2025-02-11","factureId":2}')
+echo "$CREATED"
+# replay: 200 with the same id; a different payload under the same key: 409
+# paying more than 14.5: 409
+SID=$(echo "$CREATED" | jq -r '.idReglement')
+curl -s -o /dev/null -w 'reverse -> %{http_code}\n' -XDELETE $API/reglements/$SID
+curl -s "$API/reglements?includeReversed=true"
+curl -s "$PAY/internal/v1/settlements/reconciliation?startDate=2025-01-01&endDate=2025-12-31"
+```
+
+Observed on the pristine seed: revenue `87.5`, recovery rate `85.78432`,
+reconciliation `102.0` invoiced / `87.5` settled / `14.5` outstanding. Archiving
+invoice 1 through `PUT /api/facture/cancel-facture/1` drops revenue to `35.0`
+and the reconciliation invoice total to `49.5`.
+
+### 4.4 Axon Server state
 
 Axon Server stores its control DB, event/snapshot segments and raft log in the
 named volumes `achat_axon-server-data`, `achat_axon-server-events` and

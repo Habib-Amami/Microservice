@@ -385,8 +385,10 @@ curl -s $BASE/facture/pourcentageRecouvrement/2025-01-01/2025-12-31
 curl -s -XDELETE $BASE/reglements/1
 curl -s "$BASE/reglements?includeReversed=true"
 
-# reconciliation splits invoiced, settled, outstanding, active and reversed
-curl -s "$BASE/internal/v1/settlements/reconciliation?startDate=2025-01-01&endDate=2025-12-31"
+# reconciliation splits invoiced, settled, outstanding, active and reversed.
+# It is an internal endpoint: call payment-service directly, the gateway
+# rejects /api/internal/** with 404 on purpose.
+curl -s "http://localhost:8087/internal/v1/settlements/reconciliation?startDate=2025-01-01&endDate=2025-12-31"
 ```
 
 On the pristine dataset: revenue `87.5`, recovery rate `85.78432`.
