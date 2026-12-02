@@ -123,6 +123,7 @@ scripts/compose-stack.sh quality          # optional: SonarQube + Nexus
 scripts/compose-stack.sh status
 scripts/compose-stack.sh urls
 scripts/compose-stack.sh lb                # prove load balancing between 2 instances
+scripts/compose-stack.sh smoke             # 49-check end-to-end smoke test
 ```
 
 Demo UIs: Angular `http://localhost:4200`, Eureka `:8761`, Grafana `:3000`,

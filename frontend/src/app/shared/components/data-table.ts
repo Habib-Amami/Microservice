@@ -19,7 +19,7 @@ export interface TableColumn<T> {
   key: string;
   header: string;
   value: (row: T) => CellValue;
-  type?: 'text' | 'amount' | 'date' | 'boolean';
+  type?: 'text' | 'amount' | 'date' | 'boolean' | 'badge';
 }
 
 export interface TableAction<T> {
@@ -39,7 +39,15 @@ export interface TableAction<T> {
         @for (column of columns(); track column.key) {
           <ng-container [matColumnDef]="column.key">
             <th mat-header-cell *matHeaderCellDef>{{ column.header }}</th>
-            <td mat-cell *matCellDef="let row">{{ format(column, row) }}</td>
+            <td mat-cell *matCellDef="let row">
+              @if (column.type === 'badge') {
+                <span class="badge" [class.badge-warn]="column.value(row) === 'REVERSED'">
+                  {{ format(column, row) }}
+                </span>
+              } @else {
+                {{ format(column, row) }}
+              }
+            </td>
           </ng-container>
         }
         <ng-container matColumnDef="actions">
@@ -91,6 +99,18 @@ export interface TableAction<T> {
     }
     .warn {
       color: var(--mat-sys-error);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font: var(--mat-sys-label-small);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+    .badge-warn {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

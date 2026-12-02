@@ -19,11 +19,19 @@ import { ConfirmService } from '../../shared/dialogs/confirm.service';
     <app-async-state [state]="state()" (retry)="reload()">
       @if (state().data; as reglement) {
         <app-page-header [title]="'Payment #' + reglement.idReglement" backLink="/reglements">
-          <button mat-flat-button class="danger" type="button" (click)="remove(reglement)">
-            <mat-icon>delete</mat-icon> Delete
-          </button>
+          @if (reglement.status === 'ACTIVE') {
+            <button mat-flat-button class="danger" type="button" (click)="reverse(reglement)">
+              <mat-icon>undo</mat-icon> Reverse
+            </button>
+          }
         </app-page-header>
         <dl class="details">
+          <dt>Status</dt>
+          <dd>
+            <span class="badge" [class.badge-warn]="reglement.status === 'REVERSED'">
+              {{ reglement.status }}
+            </span>
+          </dd>
           <dt>Date</dt>
           <dd>{{ reglement.dateReglement | date: 'mediumDate' }}</dd>
           <dt>Paid</dt>
@@ -40,9 +48,29 @@ import { ConfirmService } from '../../shared/dialogs/confirm.service';
               —
             }
           </dd>
+          @if (reglement.status === 'REVERSED') {
+            <dt>Reversed at</dt>
+            <dd>{{ reglement.reversedAt | date: 'medium' }}</dd>
+            <dt>Reason</dt>
+            <dd>{{ reglement.reversalReason ?? '—' }}</dd>
+          }
         </dl>
       }
     </app-async-state>
+  `,
+  styles: `
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font: var(--mat-sys-label-small);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+    .badge-warn {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -66,14 +94,17 @@ export default class ReglementDetail {
     this.reload$.next();
   }
 
-  protected remove(reglement: Reglement): void {
+  protected reverse(reglement: Reglement): void {
     this.confirm
       .confirmAndRun(
-        { title: 'Delete payment', message: `Delete payment #${reglement.idReglement}?` },
-        () => this.api.delete(reglement.idReglement),
-        'Payment deleted',
+        {
+          title: 'Reverse payment',
+          message: `Reverse payment #${reglement.idReglement}? The row is kept but excluded from revenue.`,
+        },
+        () => this.api.reverse(reglement.idReglement),
+        'Payment reversed',
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => void this.router.navigate(['/reglements']));
+      .subscribe(() => this.reload());
   }
 }

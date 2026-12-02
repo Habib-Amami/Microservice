@@ -189,4 +189,27 @@ class SettlementApiContractTest {
                 .andExpect(jsonPath("$.activeSettlements").value(3))
                 .andExpect(jsonPath("$.reversedSettlements").value(1));
     }
+
+    @Test
+    void exposesPublicReconciliationForTheUi() throws Exception {
+        when(service.getReconciliation(
+                LocalDate.parse("2026-04-01"), LocalDate.parse("2026-04-30")))
+                .thenReturn(new ReconciliationResponse(
+                        LocalDate.parse("2026-04-01"),
+                        LocalDate.parse("2026-04-30"),
+                        100f,
+                        75f,
+                        25f,
+                        75f,
+                        3,
+                        1));
+
+        mockMvc.perform(get("/reglements/reconciliation")
+                        .param("startDate", "2026-04-01")
+                        .param("endDate", "2026-04-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invoiceTotal").value(100.0))
+                .andExpect(jsonPath("$.settledTotal").value(75.0))
+                .andExpect(jsonPath("$.activeSettlements").value(3));
+    }
 }

@@ -14,7 +14,7 @@ current stack also includes three cross-cutting capabilities:
 - **Zipkin** distributed tracing, replacing Jaeger, plus Prometheus/Grafana
   and Loki/Promtail in the default Compose profile.
 
-**Current validation:** 114 Maven tests across seven modules and 6 frontend
+**Current validation:** 115 Maven tests across seven modules and 6 frontend
 tests pass. The Payment correctness work is covered by
 `PaymentCorrectnessTest` (real HTTP against H2) and
 `PaymentSchemaMigrationTest` (Flyway V1–V2 against MySQL 8.4 via
@@ -37,6 +37,17 @@ re-run end to end:
   `404`, and the CQRS flow returned `202/200/204/409/404`.
 - Eureka listed 7 applications, Prometheus scraped 10/10 targets, Zipkin
   listed 9 services, and Payment Swagger returned `200`.
+- The load-balancing check scaled `product-service` to two replicas: Eureka
+  reported 2 instances and 20/20 tagged Gateway requests split **10/10**
+  across the replicas; the single-instance stack was restored afterwards.
+- `scripts/smoke.sh` passed **49/49** checks twice in a row, removed its test
+  settlement and CQRS projection through MySQL, and left the pristine seed
+  unchanged (2 active settlements, revenue `87.5`, reconciliation
+  `102.0 / 87.5 / 14.5`, CQRS list empty).
+- The Angular Payments page now shows `ACTIVE`/`REVERSED` badges, a
+  `Show reversed` toggle, a `Reverse` action for active rows and a
+  reconciliation card backed by the new public `GET
+  /api/reglements/reconciliation` endpoint.
 
 The earlier 2026-11-20 run also verified the gateway limiter (20 requests
 allowed, next 10 rejected with `429` and `X-RateLimit-*`) and the inventory
@@ -68,7 +79,7 @@ authoritative current state.
 | Supplier | `8084` / `supplier-service` | `supplier_db` | `/fournisseurs/**`; `/secteurs-activite/**`; supplier/sector CRUD and sector assignment; `GET /internal/v1/suppliers/{supplierId}` reference lookup. | MySQL + Flyway; Config Client; Eureka Client; no outgoing Feign. | `./mvnw -B -ntp verify` — **7 run, 0 failed**. |
 | User | `8085` / `user-service` | `user_db` | `/operateurs/**` profile CRUD; `GET /internal/v1/operators/{operatorId}` reference lookup. Passwords are stored as encoded verifiers and never returned. `factureIds` remains in the legacy response but is empty. No login/JWT/authorization implementation. | MySQL + Flyway; Config Client; Eureka Client; Spring Security Crypto; no outgoing Feign. | `./mvnw -B -ntp verify` — **4 run, 0 failed**. |
 | Procurement | `8086` / `procurement-service` | `procurement_db` | Legacy invoice paths, archive, query by supplier, operator assignment, product snapshots and typed `detailsFacture` responses. **CQRS API under `/cqrs/factures`** (gateway path `/api/cqrs/factures/**`): `POST` dispatches `CreateInvoiceCommand` → `InvoiceCreatedEvent` → projector → `202 {id}`; `GET` and `GET /{id}` answer `FindAllInvoicesQuery` / `FindInvoiceByIdQuery` from the read model; `PUT /{id}/archive` dispatches `ArchiveInvoiceCommand` → `InvoiceArchivedEvent` (`204`, `409` if already archived, `404` if unknown). Internal APIs: `GET /internal/v1/invoices/{id}/payment-eligibility`, `GET /internal/v1/invoices/total`. Recovery-rate path is routed to Payment at the Gateway. | MySQL + Flyway V1–V4 (V3 projections, V4 Axon JPA tables); Axon Server in Compose (`axon.axonserver.enabled=true`), in-memory store for host/tests; Config Client; Eureka Client; Feign/LoadBalancer to Product, Supplier, User. No Procurement→Payment or Procurement→Inventory call. | `./mvnw -B -ntp verify` — **16 run, 0 failed** (aggregate test, end-to-end CQRS endpoint test, legacy contract/runtime tests and consumer/provider contract tests). |
-| Payment | `8087` / `payment-service` | `payment_db` | `/reglements/**` settlement list/detail/create/update/reverse, invoice lookup and revenue. Creates accept an optional `Idempotency-Key`: a matching replay returns `200` with the original row, a reused key with a different payload returns `409`. Amounts are capped by `invoiceTotal - alreadyPaid` (`0.001` tolerance) using Procurement eligibility; writes fail closed for missing/archived invoices and Procurement outages. `DELETE /reglements/{id}` is a soft reversal (`REVERSED`, `204`, `409` if already reversed); lists default to active rows and accept `includeReversed=true`. Revenue and `GET /internal/v1/settlements/reconciliation` exclude reversed settlements and archived invoices. Legacy `/facture/pourcentageRecouvrement/{startDate}/{endDate}` and `GET /internal/v1/settlements/revenue` remain. | MySQL + Flyway V1–V2 (V2 adds idempotency/status/reversal columns); Config Client; Eureka Client; OpenFeign/LoadBalancer to Procurement for eligibility and active invoice totals. One-way dependency. | `./mvnw -B -ntp verify` — **18 run, 0 failed** (correctness rules, consumer-side Payment→Procurement contract test and MySQL migration test included). |
+| Payment | `8087` / `payment-service` | `payment_db` | `/reglements/**` settlement list/detail/create/update/reverse, invoice lookup and revenue. Creates accept an optional `Idempotency-Key`: a matching replay returns `200` with the original row, a reused key with a different payload returns `409`. Amounts are capped by `invoiceTotal - alreadyPaid` (`0.001` tolerance) using Procurement eligibility; writes fail closed for missing/archived invoices and Procurement outages. `DELETE /reglements/{id}` is a soft reversal (`REVERSED`, `204`, `409` if already reversed); lists default to active rows and accept `includeReversed=true`. Revenue and `GET /internal/v1/settlements/reconciliation` exclude reversed settlements and archived invoices. The same report is exposed publicly for the UI at `GET /reglements/reconciliation`. Legacy `/facture/pourcentageRecouvrement/{startDate}/{endDate}` and `GET /internal/v1/settlements/revenue` remain. | MySQL + Flyway V1–V2 (V2 adds idempotency/status/reversal columns); Config Client; Eureka Client; OpenFeign/LoadBalancer to Procurement for eligibility and active invoice totals. One-way dependency. | `./mvnw -B -ntp verify` — **19 run, 0 failed** (correctness rules, consumer-side Payment→Procurement contract test and MySQL migration test included). |
 
 All modules target Java **21**, Spring Boot **4.0.9** and Spring Cloud
 **2025.1.4**. Each service has an independent Maven POM, wrapper, README,
@@ -151,8 +162,8 @@ Server: export is disabled and Procurement uses the in-memory buses.
 | supplier-service | `./mvnw -B -ntp verify` | 7 |
 | user-service | `./mvnw -B -ntp verify` | 4 |
 | procurement-service | `./mvnw -B -ntp verify` | 16 |
-| payment-service | `./mvnw -B -ntp verify` | 18 |
-| **Maven total** | | **114 passed** |
+| payment-service | `./mvnw -B -ntp verify` | 19 |
+| **Maven total** | | **115 passed** |
 | frontend | `npm ci && npm run build && npm test -- --watch=false` | 6 passed (2 files) |
 
 ### Cross-service contract tests
@@ -184,10 +195,11 @@ reported healthy, and `scripts/seed-demo.py` loaded the pristine dataset. The
 settlement, archive-exclusion and CQRS checks listed above passed; Zipkin
 listed nine services, Prometheus scraped 10/10 targets, and Axon Server health
 was `UP` with the CQRS create/archive flow working. `compose.lb.yml` validated
-with `docker compose config`. The load-balancing check was last exercised on
-2026-11-20: it scaled `product-service` to two replicas, confirmed 2 Eureka
+with `docker compose config`. The load-balancing check was re-run on
+2026-12-02: it scaled `product-service` to two replicas, confirmed 2 Eureka
 registrations and a 10/10 split of 20 tagged GETs, then restored the
-single-instance stack.
+single-instance stack. `scripts/smoke.sh` passed 49/49 checks twice, cleaning
+its rows each time so the seed stayed pristine.
 
 Earlier hardening checks (2026-11-20): 30 rapid gateway requests yielded
 20 `200` + 10 `429` with `X-RateLimit-Limit: 20`; a product creation wrote a

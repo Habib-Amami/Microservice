@@ -20,6 +20,7 @@ Full Docker Compose stack (application + observability):
   scripts/compose-stack.sh reset         # stop and delete all volumes
   scripts/compose-stack.sh urls          # print the demo URLs
   scripts/compose-stack.sh lb [opts]     # verify load balancing (see --help)
+  scripts/compose-stack.sh smoke [opts]  # end-to-end smoke test (see --help)
 
 Any extra arguments are forwarded to docker compose / the seeder.
 EOF
@@ -35,6 +36,7 @@ case "$cmd" in
   seed)    python3 scripts/seed-demo.py "$@" ;;
   logs)    docker compose logs -f "$@" ;;
   lb)      scripts/load-balance-check.sh "$@" ;;
+  smoke)   scripts/smoke.sh "$@" ;;
   down)    docker compose down "$@" ;;
   reset)   docker compose down -v "$@" ;;
   urls)

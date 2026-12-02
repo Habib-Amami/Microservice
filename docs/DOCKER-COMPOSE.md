@@ -113,7 +113,7 @@ the tags in each replica's access log and fails unless at least two replicas
 served traffic. By default it restores the normal single-instance stack; pass
 `--keep` to leave the scaled stack running.
 
-Observed result on this stack (product-service, 20 requests):
+Observed result on this stack (2026-12-02, product-service, 20 requests):
 
 ```text
 Eureka reports 2 registered instances.
@@ -201,6 +201,30 @@ and `/axonserver/log`). `scripts/compose-stack.sh down` preserves them;
 `reset` deletes them. The `default` context is non-DCB, so the `/v2/backup`
 endpoint does not apply. Backup, restore, replay, retention and schema-evolution
 procedures are in [docs/AXON-OPERATIONS.md](AXON-OPERATIONS.md).
+
+### 4.5 End-to-end smoke test
+
+`scripts/smoke.sh` (also `scripts/compose-stack.sh smoke`) checks a running
+stack in one command and exits non-zero on the first mismatch. It verifies the
+gateway health and readiness, the pristine seed baseline, the 19 routed reads
+and three expected `404`s, both reconciliation endpoints, the settlement flow
+(idempotent create/replay/conflict, balance cap, soft reversal, active-only
+lists) and the CQRS create/query/archive flow.
+
+```bash
+scripts/compose-stack.sh smoke            # full run
+scripts/compose-stack.sh smoke --keep     # keep the rows the test creates
+scripts/compose-stack.sh smoke --skip-cqrs
+scripts/smoke.sh --help
+```
+
+The script removes its settlement and CQRS projection rows through MySQL at the
+end, so the pristine seed survives and the script can run repeatedly. It
+expects the demo seed; if the baseline check fails, reset and reseed first:
+
+```bash
+scripts/compose-stack.sh reset && scripts/compose-stack.sh up && scripts/compose-stack.sh seed
+```
 
 ## 5. Tracing, metrics and logs demo
 

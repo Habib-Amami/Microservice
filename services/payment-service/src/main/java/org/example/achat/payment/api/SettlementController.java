@@ -1,6 +1,7 @@
 package org.example.achat.payment.api;
 
 import jakarta.validation.Valid;
+import org.example.achat.payment.api.dto.ReconciliationResponse;
 import org.example.achat.payment.api.dto.SettlementRequest;
 import org.example.achat.payment.api.dto.SettlementResponse;
 import org.example.achat.payment.application.SettlementApplicationService;
@@ -69,5 +70,13 @@ public class SettlementController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return service.getRevenue(startDate, endDate);
+    }
+
+    /** Public reporting view for the UI; the same data is exposed internally for services. */
+    @GetMapping("/reconciliation")
+    public ReconciliationResponse reconciliation(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return service.getReconciliation(startDate, endDate);
     }
 }

@@ -225,6 +225,13 @@
           }
         },
         {
+          "name": "Reconciliation (public, used by the UI)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/reglements/reconciliation?startDate={{startDate}}&endDate={{endDate}}"
+          }
+        },
+        {
           "name": "Reconciliation (internal, direct to payment-service)",
           "request": {
             "method": "GET",

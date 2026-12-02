@@ -68,3 +68,13 @@ response body are reported).
   value is `null` only when an API-level unassignment happened or the
   projection call failed (re-assign or reseed to repair).
 - Development/demo data only — never point this at a production database.
+
+## End-to-end smoke test
+
+`scripts/smoke.sh` (or `scripts/compose-stack.sh smoke`) checks a running stack
+in one command: health, the pristine seed baseline, the 19 Gateway reads,
+expected `404`s, both reconciliation endpoints, the settlement write flow and
+the CQRS create/query/archive flow. It exits non-zero on mismatch and removes
+its test rows through MySQL, so the seed stays pristine and it can run
+repeatedly. `--keep` leaves the test rows, `--skip-settlements` and `--skip-cqrs`
+skip the write sections.

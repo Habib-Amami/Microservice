@@ -33,7 +33,8 @@ sends an `Idempotency-Key` (a matching replay returns `200`, a reused key with
 another payload returns `409`), `DELETE /reglements/{{settlementId}}` is a soft
 reversal (`204`, then `409`), and `includeReversed=true` reveals reversed rows.
 Copy the created settlement id into the `settlementId` variable before
-reversing it. Reconciliation is an internal endpoint: the request uses
+reversing it. Reconciliation is available publicly at
+`{{baseUrl}}/reglements/reconciliation` for the UI; the internal variant uses
 `{{paymentUrl}}` (`http://localhost:8087`) because the gateway rejects
 `/api/internal/**` with `404`.
 

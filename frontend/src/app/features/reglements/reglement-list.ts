@@ -3,6 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import {
   BehaviorSubject,
@@ -21,6 +22,7 @@ import { DateRangeQuery, DateRangeStat } from '../../shared/components/date-rang
 import { EmptyState } from '../../shared/components/empty-state';
 import { PageHeader } from '../../shared/components/page-header';
 import { ConfirmService } from '../../shared/dialogs/confirm.service';
+import ReglementReconciliation from './reglement-reconciliation';
 
 @Component({
   selector: 'app-reglement-list',
@@ -28,22 +30,26 @@ import { ConfirmService } from '../../shared/dialogs/confirm.service';
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInput,
+    MatSlideToggleModule,
     PageHeader,
     AsyncState,
     DataTable,
     DateRangeStat,
     EmptyState,
+    ReglementReconciliation,
   ],
   template: `
     <app-page-header title="Payments" />
     <div class="stats">
       <app-date-range-stat title="Revenue over a period" [query]="revenue" />
     </div>
+    <app-reglement-reconciliation />
     <div class="toolbar-row">
       <mat-form-field subscriptSizing="dynamic">
         <mat-label>Filter by invoice ID</mat-label>
         <input matInput type="number" min="1" [formControl]="factureFilter" />
       </mat-form-field>
+      <mat-slide-toggle [formControl]="includeReversed">Show reversed</mat-slide-toggle>
     </div>
     <app-async-state [state]="state()" (retry)="reload()">
       @if (state().data; as reglements) {
@@ -70,6 +76,7 @@ export default class ReglementList {
   private readonly reload$ = new BehaviorSubject<void>(undefined);
 
   protected readonly factureFilter = new FormControl<number | null>(null, Validators.min(1));
+  protected readonly includeReversed = new FormControl(false, { nonNullable: true });
 
   protected readonly state = toSignal(
     combineLatest([
@@ -78,10 +85,15 @@ export default class ReglementList {
         debounceTime(300),
         distinctUntilChanged(),
       ),
+      this.includeReversed.valueChanges.pipe(startWith(false)),
       this.reload$,
     ]).pipe(
-      switchMap(([factureId]) =>
-        loadState(factureId ? this.api.listByFacture(factureId) : this.api.list()),
+      switchMap(([factureId, includeReversed]) =>
+        loadState(
+          factureId
+            ? this.api.listByFacture(factureId, includeReversed)
+            : this.api.list(includeReversed),
+        ),
       ),
     ),
     { initialValue: LOADING },
@@ -95,11 +107,18 @@ export default class ReglementList {
     { key: 'paye', header: 'Paid', value: (r) => r.montantPaye, type: 'amount' },
     { key: 'restant', header: 'Remaining', value: (r) => r.montantRestant, type: 'amount' },
     { key: 'payee', header: 'Settled', value: (r) => r.payee, type: 'boolean' },
+    { key: 'status', header: 'Status', value: (r) => r.status, type: 'badge' },
     { key: 'facture', header: 'Invoice', value: (r) => r.factureId },
   ];
 
   protected readonly actions: TableAction<Reglement>[] = [
-    { icon: 'delete', label: 'Delete', warn: true, run: (r) => this.remove(r) },
+    {
+      icon: 'undo',
+      label: 'Reverse',
+      warn: true,
+      visible: (r) => r.status === 'ACTIVE',
+      run: (r) => this.reverse(r),
+    },
   ];
 
   protected reload(): void {
@@ -110,12 +129,15 @@ export default class ReglementList {
     void this.router.navigate(['/reglements', reglement.idReglement]);
   }
 
-  private remove(reglement: Reglement): void {
+  private reverse(reglement: Reglement): void {
     this.confirm
       .confirmAndRun(
-        { title: 'Delete payment', message: `Delete payment #${reglement.idReglement}?` },
-        () => this.api.delete(reglement.idReglement),
-        'Payment deleted',
+        {
+          title: 'Reverse payment',
+          message: `Reverse payment #${reglement.idReglement}? The row is kept but excluded from revenue.`,
+        },
+        () => this.api.reverse(reglement.idReglement),
+        'Payment reversed',
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.reload());
