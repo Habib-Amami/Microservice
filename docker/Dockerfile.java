@@ -12,7 +12,7 @@
 #      invalidates a few KB.
 #   4. The runtime is an Alpine JRE with no build tools or source code in the
 #      final image.
-FROM maven:3.9-eclipse-temurin-21 AS builder
+FROM maven:3.10.0-eclipse-temurin-27 AS builder
 ARG MODULE
 WORKDIR /workspace
 
