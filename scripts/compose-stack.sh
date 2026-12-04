@@ -44,6 +44,7 @@ case "$cmd" in
 UI / API           http://localhost:4200   Angular app (proxies /api -> gateway)
 Gateway API        http://localhost:8080/api
 Eureka             http://localhost:8761
+Swagger (all)      http://localhost:8080/swagger-ui.html  (all six services)
 Swagger UIs        http://localhost:8082/swagger-ui.html  (Product)
                    http://localhost:8083/swagger-ui.html  (Inventory)
                    http://localhost:8084/swagger-ui.html  (Supplier)

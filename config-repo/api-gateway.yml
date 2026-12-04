@@ -118,6 +118,51 @@ spring:
               filters:
                 - StripPrefix=1
 
+            # Aggregated Swagger: expose each service's OpenAPI document under
+            # a stable name on the gateway. The gateway Swagger UI loads these
+            # six URLs into one page.
+            - id: docs-product
+              uri: lb://PRODUCT-SERVICE
+              predicates:
+                - Path=/v3/api-docs/product
+              filters:
+                - SetPath=/v3/api-docs
+
+            - id: docs-inventory
+              uri: lb://INVENTORY-SERVICE
+              predicates:
+                - Path=/v3/api-docs/inventory
+              filters:
+                - SetPath=/v3/api-docs
+
+            - id: docs-supplier
+              uri: lb://SUPPLIER-SERVICE
+              predicates:
+                - Path=/v3/api-docs/supplier
+              filters:
+                - SetPath=/v3/api-docs
+
+            - id: docs-user
+              uri: lb://USER-SERVICE
+              predicates:
+                - Path=/v3/api-docs/user
+              filters:
+                - SetPath=/v3/api-docs
+
+            - id: docs-procurement
+              uri: lb://PROCUREMENT-SERVICE
+              predicates:
+                - Path=/v3/api-docs/procurement
+              filters:
+                - SetPath=/v3/api-docs
+
+            - id: docs-payment
+              uri: lb://PAYMENT-SERVICE
+              predicates:
+                - Path=/v3/api-docs/payment
+              filters:
+                - SetPath=/v3/api-docs
+
             # Service-to-service APIs are never part of the public /api surface.
             # All public /api/** families are routed above; anything else is
             # rejected with 404 rather than being forwarded to another service.
@@ -144,3 +189,24 @@ eureka:
     fetch-registry: true
     service-url:
       defaultZone: ${EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE:http://localhost:8761/eureka/}
+
+# One Swagger UI at the gateway. Each entry points at a gateway route that
+# proxies the service's /v3/api-docs document.
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls-primary-name: Product
+    urls:
+      - name: Product
+        url: /v3/api-docs/product
+      - name: Inventory
+        url: /v3/api-docs/inventory
+      - name: Supplier
+        url: /v3/api-docs/supplier
+      - name: User
+        url: /v3/api-docs/user
+      - name: Procurement
+        url: /v3/api-docs/procurement
+      - name: Payment
+        url: /v3/api-docs/payment

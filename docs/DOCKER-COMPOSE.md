@@ -75,6 +75,7 @@ seconds for Eureka/load-balancer caches and rerun the seeder.
 | Angular UI | <http://localhost:4200> | — |
 | Gateway API | <http://localhost:8080/api/produits> | — |
 | Eureka | <http://localhost:8761> | — |
+| Swagger (all services) | <http://localhost:8080/swagger-ui.html> | — |
 | Product Swagger | <http://localhost:8082/swagger-ui.html> | — |
 | Inventory Swagger | <http://localhost:8083/swagger-ui.html> | — |
 | Supplier Swagger | <http://localhost:8084/swagger-ui.html> | — |

@@ -88,7 +88,10 @@ tests. The infrastructure reactor (`infrastructure/`) contains Config Server,
 Discovery Server and API Gateway.
 
 All six services expose Springdoc OpenAPI/Swagger UI at `/swagger-ui.html` on
-ports 8082–8087. A committed [Postman collection](../postman/README.md) covers
+ports 8082–8087. The gateway also aggregates them at
+`http://localhost:8080/swagger-ui.html`, with each service's OpenAPI document
+proxied under `/v3/api-docs/<service>` and its server rewritten to `/api`.
+A committed [Postman collection](../postman/README.md) covers
 the Gateway routes, the `stockId` validation and the CQRS command/query flow.
 Load balancing between replicas is verified with
 `scripts/compose-stack.sh lb` and the `compose.lb.yml` overlay; see

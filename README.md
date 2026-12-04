@@ -128,8 +128,10 @@ scripts/compose-stack.sh smoke             # 49-check end-to-end smoke test
 
 Demo UIs: Angular `http://localhost:4200`, Eureka `:8761`, Grafana `:3000`,
 Zipkin `:9411`, Axon Server `:8024`, Prometheus `:9090`, SonarQube `:9000` and
-Nexus `:8081`. Each of the six services exposes Swagger UI on its own port at
-`/swagger-ui.html` (see `scripts/compose-stack.sh urls`).
+Nexus `:8081`. Swagger is available in two forms: one aggregated UI at
+`http://localhost:8080/swagger-ui.html` with a selector for all six services,
+and the per-service UIs on ports 8082–8087 at `/swagger-ui.html` (see
+`scripts/compose-stack.sh urls`).
 
 Grafana and SonarQube default to `admin`/`admin`; see the runbook for Nexus
 first-login instructions and for generating a SonarQube token.
@@ -168,8 +170,8 @@ Push-Location .\services\product-service
 Flyway creates Product-owned tables in the Product database; it does not
 create the database/account or migrate legacy data. Check
 `http://localhost:8082/actuator/health` and the Eureka dashboard. API docs are
-available at `http://localhost:8082/swagger-ui.html` (the other five services
-expose theirs on ports 8083–8087).
+available at `http://localhost:8082/swagger-ui.html`; the gateway also
+aggregates all six services at `http://localhost:8080/swagger-ui.html`.
 
 Current Product Service limitations: search is not implemented. Creating a
 product requires a `stockId`: Product Service validates the stock with

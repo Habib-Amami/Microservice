@@ -59,6 +59,7 @@ scripts/run-stack.sh logs payment-service  # follow one component's log
 | <http://localhost:8080/api/produits> | `200`, JSON array of products |
 | <http://localhost:8761/> | Eureka dashboard listing 7 applications |
 | <http://localhost:8888/product-service/default> | YAML/JSON config document |
+| <http://localhost:8080/swagger-ui.html> | Aggregated Swagger UI (all six services) |
 | <http://localhost:8082/swagger-ui/index.html> | Product Service Swagger UI |
 | <http://localhost:4200> | Angular UI (only with `--frontend` or `npm start`) |
 

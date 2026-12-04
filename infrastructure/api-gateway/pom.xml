@@ -31,6 +31,13 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
+        <!-- Aggregated Swagger UI: the gateway serves one page that loads the
+             OpenAPI documents of the six business services. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+            <version>3.1.0</version>
+        </dependency>
         <!-- Core Resilience4j rate limiter used by InboundRateLimiter. Version
              matches the core modules resolved by product-service. -->
         <dependency>
