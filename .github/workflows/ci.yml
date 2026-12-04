@@ -21,14 +21,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module:
-          - infrastructure
-          - services/product-service
-          - services/inventory-service
-          - services/supplier-service
-          - services/user-service
-          - services/procurement-service
-          - services/payment-service
+        include:
+          - module: infrastructure
+            slug: infrastructure
+          - module: services/product-service
+            slug: product-service
+          - module: services/inventory-service
+            slug: inventory-service
+          - module: services/supplier-service
+            slug: supplier-service
+          - module: services/user-service
+            slug: user-service
+          - module: services/procurement-service
+            slug: procurement-service
+          - module: services/payment-service
+            slug: payment-service
     steps:
       - uses: actions/checkout@v7
 
@@ -87,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: jacoco-${{ strategy.job-index }}
+          name: jacoco-${{ matrix.slug }}
           path: '**/target/site/jacoco/'
           if-no-files-found: ignore
 
