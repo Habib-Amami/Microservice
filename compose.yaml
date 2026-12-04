@@ -428,7 +428,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    profiles: [quality]
     networks: [achat]
 
   sonarqube:
@@ -444,7 +443,12 @@ services:
     depends_on:
       sonar-db:
         condition: service_healthy
-    profiles: [quality]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
     networks: [achat]
 
   nexus:
@@ -456,7 +460,12 @@ services:
       - nexus-data:/nexus-data
     ports:
       - "8081:8081"
-    profiles: [quality]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:8081/service/rest/v1/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
     networks: [achat]
 
 volumes:

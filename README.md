@@ -110,16 +110,15 @@ For a complete demo, [docs/DOCKER-COMPOSE.md](docs/DOCKER-COMPOSE.md) describes
 the additive Compose stack: MySQL, Config Server, Eureka, Gateway, six services,
 the Angular UI, **Zipkin** (distributed tracing), **Axon Server** (CQRS event
 store), **Prometheus + Grafana** (metrics dashboard) and **Loki + Promtail**
-(logs). SonarQube and Nexus are
-available behind the `quality` profile, with `scripts/sonar-scan.sh` and
-`scripts/publish-nexus.sh` for analysis and snapshot publishing.
+(logs). SonarQube and Nexus start with the stack by default, with
+`scripts/sonar-scan.sh` and `scripts/publish-nexus.sh` for analysis and
+snapshot publishing.
 
 ```bash
 scripts/run-stack.sh stop                 # free the ports used by the host flow
 docker stop stack-mysql 2>/dev/null || true
-scripts/compose-stack.sh up               # build and start all default services
+scripts/compose-stack.sh up               # build and start all services + SonarQube/Nexus
 scripts/compose-stack.sh seed             # load the demo dataset
-scripts/compose-stack.sh quality          # optional: SonarQube + Nexus
 scripts/compose-stack.sh status
 scripts/compose-stack.sh urls
 scripts/compose-stack.sh lb                # prove load balancing between 2 instances

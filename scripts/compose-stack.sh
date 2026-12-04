@@ -9,10 +9,10 @@ cd "$ROOT"
 
 usage() {
   cat <<'EOF'
-Full Docker Compose stack (application + observability):
+Full Docker Compose stack (application + observability + quality):
 
-  scripts/compose-stack.sh up            # build and start everything
-  scripts/compose-stack.sh quality       # also start SonarQube + Nexus
+  scripts/compose-stack.sh up            # build and start everything, including SonarQube + Nexus
+  scripts/compose-stack.sh quality       # alias for up (kept for compatibility)
   scripts/compose-stack.sh status        # container health
   scripts/compose-stack.sh seed          # load the demo dataset
   scripts/compose-stack.sh logs [name]   # follow logs (all or one service)
@@ -31,7 +31,7 @@ if [ $# -gt 0 ]; then shift; fi
 
 case "$cmd" in
   up)      docker compose up -d --build "$@" ;;
-  quality) docker compose --profile quality up -d "$@" ;;
+  quality) docker compose up -d "$@" ;;
   status)  docker compose ps "$@" ;;
   seed)    python3 scripts/seed-demo.py "$@" ;;
   logs)    docker compose logs -f "$@" ;;
@@ -55,8 +55,8 @@ Grafana            http://localhost:3000   admin / admin (or .env)
 Zipkin             http://localhost:9411
 Axon Server        http://localhost:8024
 Prometheus         http://localhost:9090
-SonarQube          http://localhost:9000   (quality profile)
-Nexus              http://localhost:8081   (quality profile)
+SonarQube          http://localhost:9000
+Nexus              http://localhost:8081
 MySQL              localhost:3307          root / root (or .env)
 EOF
     ;;

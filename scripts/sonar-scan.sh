@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Analyse every Maven module with a running SonarQube instance.
 #
-#   docker compose --profile quality up -d sonarqube
+#   docker compose up -d sonarqube
 #   SONAR_TOKEN=... scripts/sonar-scan.sh
 #
 # Environment:
 #   SONAR_URL          default http://localhost:9000
 #   SONAR_TOKEN        token from SonarQube -> My Account -> Security
 #   SONAR_PROJECT_PREFIX  default achat (project keys are achat-<module>)
+#   SONAR_SKIP_TESTS   set to true to skip the test run (coverage will be 0)
 
 set -euo pipefail
 
@@ -35,15 +36,29 @@ for i in "${!modules[@]}"; do
   key_module="${module#services/}"
   key="$PREFIX-${key_module//\//-}"
   printf '\n=== analysing %s ===\n' "$module"
+  # `verify` runs the tests first so JaCoCo produces target/site/jacoco and
+  # Sonar can import real coverage. Skip it with SONAR_SKIP_TESTS=true.
+  goals=(-B -ntp)
+  if [ "${SONAR_SKIP_TESTS:-false}" != "true" ]; then
+    goals+=(verify)
+  fi
+  goals+=("$PLUGIN")
   args=(
-    -B -ntp "$PLUGIN"
+    "${goals[@]}"
     "-Dsonar.host.url=$SONAR_URL"
     "-Dsonar.projectKey=$key"
     "-Dsonar.projectName=$key"
     "-Dsonar.projectVersion=${SONAR_PROJECT_VERSION:-1.0}"
-    "-Dsonar.sources=."
+    # Keep main and test files in disjoint sets. Using "." for sources also
+    # picks up src/test, which the scanner then reports as "indexed twice"
+    # because Maven already supplies the test directories.
+    "-Dsonar.sources=src/main"
     "-Dsonar.exclusions=**/target/**,**/node_modules/**"
+    "-Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml"
   )
+  if [ -d "$ROOT/$module/src/test" ]; then
+    args+=("-Dsonar.tests=src/test")
+  fi
   [ -n "$SONAR_TOKEN" ] && args+=("-Dsonar.token=$SONAR_TOKEN")
   ( cd "$ROOT/$module" && "${runners[$i]}" "${args[@]}" ) || failures=$((failures + 1))
 done

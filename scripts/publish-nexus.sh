@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Package every Maven module and publish its snapshot to Nexus.
 #
-#   docker compose --profile quality up -d nexus
+#   docker compose up -d nexus
 #   # first login: docker exec achat-nexus cat /nexus-data/admin.password
 #   NEXUS_USER=admin NEXUS_PASSWORD='<password>' scripts/publish-nexus.sh
 #
@@ -30,6 +30,23 @@ modules=(infrastructure infrastructure/config-server infrastructure/discovery-se
 deploy_url="${NEXUS_URL%/}/repository/${NEXUS_REPO}/"
 printf 'Publishing to %s\n' "$deploy_url"
 
+# deploy-file takes credentials from settings.xml, not from command-line
+# properties. Keep the credentials out of the repository by writing a
+# throwaway settings file.
+settings="$(mktemp)"
+trap 'rm -f "$settings"' EXIT
+cat > "$settings" <<EOF
+<settings>
+  <servers>
+    <server>
+      <id>nexus</id>
+      <username>${NEXUS_USER}</username>
+      <password>${NEXUS_PASSWORD}</password>
+    </server>
+  </servers>
+</settings>
+EOF
+
 failures=0
 for module in "${modules[@]}"; do
   printf '\n=== %s ===\n' "$module"
@@ -56,14 +73,12 @@ for module in "${modules[@]}"; do
     extra=()
   fi
 
-  ( cd "$ROOT/$module" && "$runner" -B -ntp org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
+  ( cd "$ROOT/$module" && "$runner" -B -ntp -s "$settings" org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
       "-Durl=$deploy_url" \
       -DrepositoryId=nexus \
       "-Dfile=$file" \
       -DpomFile=pom.xml \
       -DgeneratePom=false \
-      "-Dusername=$NEXUS_USER" \
-      "-Dpassword=$NEXUS_PASSWORD" \
       "${extra[@]}" ) || failures=$((failures + 1))
 done
 

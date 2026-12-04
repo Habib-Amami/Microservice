@@ -21,7 +21,8 @@ still valid.
 | Logs | Loki + Promtail tailing the Docker JSON log files |
 | Dashboards | Grafana with a pre-provisioned "Achat - microservices overview" dashboard |
 
-The optional `quality` profile adds SonarQube (with PostgreSQL) and Nexus.
+SonarQube (with PostgreSQL) and Nexus are part of the default stack and start
+with `scripts/compose-stack.sh up`.
 
 **Image build:** both Dockerfiles are multistage. The Java image uses a Maven
 builder and a small Alpine JRE runtime; the repackaged jar is exploded into
@@ -41,8 +42,7 @@ uses a Node builder and an Nginx runtime.
    docker stop stack-mysql 2>/dev/null || true
    ```
 
-2. Linux only, for SonarQube's embedded Elasticsearch (skip if you do not use
-   the `quality` profile):
+2. Linux only, for SonarQube's embedded Elasticsearch:
 
    ```bash
    sudo sysctl -w vm.max_map_count=262144
@@ -86,8 +86,8 @@ seconds for Eureka/load-balancer caches and rerun the seeder.
 | Zipkin | <http://localhost:9411> | — |
 | Axon Server | <http://localhost:8024> | — |
 | Prometheus | <http://localhost:9090> | — |
-| SonarQube (quality) | <http://localhost:9000> | `admin` / `admin` |
-| Nexus (quality) | <http://localhost:8081> | `admin`, see below |
+| SonarQube | <http://localhost:9000> | `admin` / `admin` |
+| Nexus | <http://localhost:8081> | `admin`, see below |
 | MySQL | `localhost:3307` | `root` / `root` |
 
 Set `GRAFANA_USER`, `GRAFANA_PASSWORD`, `DB_USERNAME`, `DB_PASSWORD` in `.env`
@@ -274,9 +274,14 @@ Configuration lives in:
 
 ## 6. SonarQube and Nexus
 
+Both containers are part of the default stack:
+
 ```bash
-scripts/compose-stack.sh quality   # = docker compose --profile quality up -d
+scripts/compose-stack.sh up        # starts the app, observability and quality tools
 ```
+
+SonarQube needs ~2 GB RAM and Nexus ~1.2 GB. On Linux, raise the Elasticsearch
+map count before starting (see section 2).
 
 - **SonarQube**: first login `admin`/`admin`, then change the password and
   generate a token under *My Account → Security*. Run the analysis:
@@ -296,7 +301,8 @@ scripts/compose-stack.sh quality   # = docker compose --profile quality up -d
   docker exec achat-nexus cat /nexus-data/admin.password
   ```
 
-  Log in as `admin`, complete the wizard, then publish snapshots:
+  Log in as `admin`, complete the wizard (including the EULA), then publish
+  snapshots:
 
   ```bash
   NEXUS_USER=admin NEXUS_PASSWORD='<your-password>' scripts/publish-nexus.sh
@@ -305,12 +311,13 @@ scripts/compose-stack.sh quality   # = docker compose --profile quality up -d
   This packages each module and deploys it to the `maven-snapshots` hosted
   repository, including the `infrastructure` parent POM.
 
-- **CI**: both steps are optional. Set the repository variable
-  `ENABLE_QUALITY=true`, plus variables `SONAR_URL` / `NEXUS_URL` and secrets
-  `SONAR_TOKEN` / `NEXUS_USER` / `NEXUS_PASSWORD`. Steps with missing settings
-  are skipped, so the ordinary CI run is unaffected. GitHub-hosted runners
-  need URLs reachable from the internet (or a self-hosted runner on your
-  network).
+- **CI**: the `Quality` job always runs. It starts SonarQube and Nexus on the
+  runner, bootstraps their credentials, runs the Sonar analysis and publishes
+  snapshots to Nexus. No repository secrets or reachable external servers are
+  required. To point the job at an existing instance instead, override
+  `SONAR_URL` / `NEXUS_URL` and provide `SONAR_TOKEN` / `NEXUS_USER` /
+  `NEXUS_PASSWORD`; the bootstrap steps are skipped when a token or password
+  is already present.
 
   The ordinary CI jobs already enforce the build and tests, publish JaCoCo
   coverage (per-module artifacts plus a log summary), run frontend ESLint and

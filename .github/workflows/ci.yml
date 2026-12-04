@@ -129,19 +129,19 @@ jobs:
       - name: Unit tests
         run: npm test -- --watch=false
 
-  # Opt-in with the repository variable ENABLE_QUALITY=true. SONAR_URL /
-  # NEXUS_URL are repository variables; tokens/credentials are secrets.
-  # Both steps are skipped when their configuration is missing so the normal
-  # build stays green.
+  # Always-on quality: start SonarQube and Nexus on the runner, bootstrap
+  # their credentials, analyse every module and publish snapshots. The URLs
+  # can be overridden with repository variables to target existing instances;
+  # in that case set SONAR_TOKEN / NEXUS_USER / NEXUS_PASSWORD as secrets and
+  # the local bootstrap is skipped.
   quality:
-    name: Quality (optional)
+    name: Quality
     runs-on: ubuntu-latest
-    if: vars.ENABLE_QUALITY == 'true'
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
-      SONAR_URL: ${{ vars.SONAR_URL }}
+      SONAR_URL: ${{ vars.SONAR_URL || 'http://localhost:9000' }}
+      NEXUS_URL: ${{ vars.NEXUS_URL || 'http://localhost:8081' }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      NEXUS_URL: ${{ vars.NEXUS_URL }}
       NEXUS_USER: ${{ secrets.NEXUS_USER }}
       NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
     steps:
@@ -163,11 +163,76 @@ jobs:
         working-directory: services/product-service
         run: ./mvnw -v
 
+      # SonarQube's embedded Elasticsearch needs this on Linux runners.
+      - name: Raise vm.max_map_count
+        run: sudo sysctl -w vm.max_map_count=262144
+
+      - name: Start SonarQube
+        if: contains(env.SONAR_URL, 'localhost') || contains(env.SONAR_URL, '127.0.0.1')
+        run: docker compose up -d --wait sonar-db sonarqube
+
+      - name: Start Nexus
+        if: contains(env.NEXUS_URL, 'localhost') || contains(env.NEXUS_URL, '127.0.0.1')
+        run: docker compose up -d --wait nexus
+
+      - name: Bootstrap SonarQube token
+        if: (contains(env.SONAR_URL, 'localhost') || contains(env.SONAR_URL, '127.0.0.1')) && env.SONAR_TOKEN == ''
+        run: |
+          token="$(curl -fsS -u admin:admin -X POST \
+            "http://localhost:9000/api/user_tokens/generate?name=ci-${GITHUB_RUN_ID}" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Bootstrap Nexus credentials and EULA
+        if: contains(env.NEXUS_URL, 'localhost') || contains(env.NEXUS_URL, '127.0.0.1')
+        run: |
+          user="${NEXUS_USER:-admin}"
+          if [ -z "${NEXUS_PASSWORD:-}" ]; then
+            password="$(docker exec achat-nexus cat /nexus-data/admin.password)"
+            echo "NEXUS_USER=$user" >> "$GITHUB_ENV"
+            echo "::add-mask::$password"
+            echo "NEXUS_PASSWORD=$password" >> "$GITHUB_ENV"
+          else
+            password="$NEXUS_PASSWORD"
+          fi
+          python3 - "$NEXUS_URL" "$user" "$password" <<'PY'
+          import base64, json, sys, urllib.request
+
+          url, user, password = sys.argv[1:4]
+          auth = base64.b64encode(f"{user}:{password}".encode()).decode()
+
+          def call(path, body=None):
+              request = urllib.request.Request(
+                  url.rstrip("/") + path,
+                  data=body,
+                  method="POST" if body else "GET",
+                  headers={
+                      "Authorization": "Basic " + auth,
+                      "Content-Type": "application/json",
+                  },
+              )
+              return urllib.request.urlopen(request)
+
+          status = json.load(call("/service/rest/v1/system/eula"))
+          if not status["accepted"]:
+              call(
+                  "/service/rest/v1/system/eula",
+                  json.dumps(
+                      {"accepted": True, "disclaimer": status["disclaimer"]}
+                  ).encode(),
+              )
+              print("Nexus EULA accepted")
+          else:
+              print("Nexus EULA already accepted")
+          PY
+
       - name: SonarQube analysis
-        if: env.SONAR_TOKEN != '' && env.SONAR_URL != ''
+        if: env.SONAR_TOKEN != ''
         run: scripts/sonar-scan.sh
 
       - name: Publish snapshots to Nexus
-        if: env.NEXUS_USER != '' && env.NEXUS_PASSWORD != '' && env.NEXUS_URL != ''
+        if: env.NEXUS_USER != '' && env.NEXUS_PASSWORD != ''
         run: scripts/publish-nexus.sh
+
 

@@ -176,8 +176,9 @@ the frontend lint/format/build/test steps, and a separate CodeQL workflow for
 Java and JavaScript/TypeScript. JaCoCo writes `target/site/jacoco/` per module;
 CI prints a line/branch coverage summary and uploads the reports as artifacts.
 Dependabot is configured for Maven, npm, GitHub Actions, Docker and Compose
-dependencies. SonarQube and Nexus remain the opt-in `quality` profile/job
-because they need a reachable server and credentials.
+dependencies. SonarQube and Nexus are part of the default Compose stack and
+the `Quality` CI job starts them on the runner, bootstraps their credentials,
+runs the Sonar analysis and publishes snapshots on every push and pull request.
 
 ### Cross-service contract tests
 
