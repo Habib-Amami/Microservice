@@ -448,7 +448,7 @@ services:
     networks: [achat]
 
   nexus:
-    image: sonatype/nexus3:3.97.3
+    image: sonatype/nexus3:3.98.3
     container_name: achat-nexus
     environment:
       INSTALL4J_ADD_VM_PARAMS: "-Xms512m -Xmx1200m"
