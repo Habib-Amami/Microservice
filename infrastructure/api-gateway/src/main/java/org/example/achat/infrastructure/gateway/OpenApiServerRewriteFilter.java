@@ -17,6 +17,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -81,11 +83,30 @@ public class OpenApiServerRewriteFilter implements GlobalFilter, Ordered {
             ArrayNode servers = objectMapper.createArrayNode();
             servers.addObject().put("url", "/api");
             document.set("servers", servers);
+            removeInternalPaths(document);
             return objectMapper.writeValueAsBytes(document);
         } catch (Exception ex) {
             // A malformed or compressed body is passed through untouched.
             return body;
         }
+    }
+
+    /**
+     * The gateway rejects {@code /api/internal/**}, so internal service-to-
+     * service endpoints are not part of the public surface. Hide them from the
+     * aggregated UI to keep "Try it out" meaningful.
+     */
+    private void removeInternalPaths(ObjectNode document) {
+        if (!(document.get("paths") instanceof ObjectNode paths)) {
+            return;
+        }
+        List<String> internal = new ArrayList<>();
+        paths.fieldNames().forEachRemaining(path -> {
+            if (path.startsWith("/internal/")) {
+                internal.add(path);
+            }
+        });
+        internal.forEach(paths::remove);
     }
 
     @Override
