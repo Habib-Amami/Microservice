@@ -2,7 +2,7 @@
 # Build the Angular app once, then serve the static files with Nginx.
 # Nginx proxies /api/** to the Gateway container and falls back to index.html
 # for Angular client-side routes.
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 # Disable CLI analytics/version lookups: they can hang in offline or IPv6-only
 # build environments and add nothing to a reproducible image build.
 ENV CI=true \
