@@ -253,6 +253,7 @@ the images and does not use these host artifacts.
 
 ## More detailed documentation
 
+- [Delivery Kanban board](docs/KANBAN.md) — tickets, epics and status for the delivered microservices work
 - [Team development guide](TEAM-DEVELOPMENT-GUIDE.md)
 - [Local run and test runbook](docs/RUN-LOCAL.md)
 - [Docker Compose demo stack, observability, SonarQube and Nexus](docs/DOCKER-COMPOSE.md)
