@@ -42,6 +42,7 @@ services:
 
   # --------------------------------------------------------------- event store
   axon-server:
+    restart: unless-stopped
     image: axoniq/axonserver:2026.1.8
     container_name: achat-axon-server
     environment:
@@ -70,6 +71,7 @@ services:
 
   # ---------------------------------------------------------- infrastructure
   config-server:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -92,6 +94,7 @@ services:
     networks: [achat]
 
   discovery-server:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -116,6 +119,7 @@ services:
     networks: [achat]
 
   api-gateway:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -143,6 +147,7 @@ services:
 
   # -------------------------------------------------------- business services
   product-service:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -174,6 +179,7 @@ services:
     networks: [achat]
 
   inventory-service:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -205,6 +211,7 @@ services:
     networks: [achat]
 
   supplier-service:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -236,6 +243,7 @@ services:
     networks: [achat]
 
   user-service:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -267,6 +275,7 @@ services:
     networks: [achat]
 
   procurement-service:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -302,6 +311,7 @@ services:
     networks: [achat]
 
   payment-service:
+    restart: unless-stopped
     build:
       <<: *java-build
       args:
@@ -333,6 +343,7 @@ services:
     networks: [achat]
 
   frontend:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: docker/Dockerfile.frontend
@@ -351,6 +362,7 @@ services:
 
   # ------------------------------------------------------------ observability
   zipkin:
+    restart: unless-stopped
     image: openzipkin/zipkin:3.6
     container_name: achat-zipkin
     ports:
@@ -358,6 +370,7 @@ services:
     networks: [achat]
 
   prometheus:
+    restart: unless-stopped
     image: prom/prometheus:v3.16.0
     container_name: achat-prometheus
     command:
@@ -371,6 +384,7 @@ services:
     networks: [achat]
 
   loki:
+    restart: unless-stopped
     image: grafana/loki:3.6.22
     container_name: achat-loki
     command: -config.file=/etc/loki/local-config.yaml
@@ -381,6 +395,7 @@ services:
     networks: [achat]
 
   promtail:
+    restart: unless-stopped
     image: grafana/promtail:3.6.11
     container_name: achat-promtail
     command: -config.file=/etc/promtail/config.yml
@@ -393,6 +408,7 @@ services:
     networks: [achat]
 
   grafana:
+    restart: unless-stopped
     image: grafana/grafana:12.4.15
     container_name: achat-grafana
     environment:
@@ -415,6 +431,7 @@ services:
 
   # --------------------------------------------- optional quality profile
   sonar-db:
+    restart: unless-stopped
     image: postgres:16-alpine
     container_name: achat-sonar-db
     environment:
@@ -431,6 +448,7 @@ services:
     networks: [achat]
 
   sonarqube:
+    restart: unless-stopped
     image: sonarqube:26.10.0.133078-community
     container_name: achat-sonarqube
     environment:
@@ -452,6 +470,7 @@ services:
     networks: [achat]
 
   nexus:
+    restart: unless-stopped
     image: sonatype/nexus3:3.97.3
     container_name: achat-nexus
     environment:
