@@ -371,7 +371,7 @@ services:
     networks: [achat]
 
   loki:
-    image: grafana/loki:3.6.22
+    image: grafana/loki:3.7.11
     container_name: achat-loki
     command: -config.file=/etc/loki/local-config.yaml
     volumes:
