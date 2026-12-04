@@ -164,7 +164,17 @@ Server: export is disabled and Procurement uses the in-memory buses.
 | procurement-service | `./mvnw -B -ntp verify` | 16 |
 | payment-service | `./mvnw -B -ntp verify` | 19 |
 | **Maven total** | | **115 passed** |
-| frontend | `npm ci && npm run build && npm test -- --watch=false` | 6 passed (2 files) |
+| frontend | `npm ci && npm run lint && npm run format:check && npm run build && npm test -- --watch=false` | 6 passed (2 files) |
+
+### CI quality gates
+
+Every push and pull request runs the seven Maven `verify` builds (115 tests),
+the frontend lint/format/build/test steps, and a separate CodeQL workflow for
+Java and JavaScript/TypeScript. JaCoCo writes `target/site/jacoco/` per module;
+CI prints a line/branch coverage summary and uploads the reports as artifacts.
+Dependabot is configured for Maven, npm, GitHub Actions, Docker and Compose
+dependencies. SonarQube and Nexus remain the opt-in `quality` profile/job
+because they need a reachable server and credentials.
 
 ### Cross-service contract tests
 

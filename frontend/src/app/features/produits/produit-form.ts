@@ -142,7 +142,9 @@ export default class ProduitForm implements OnInit {
       return;
     }
     this.saving.set(true);
-    const saved$ = id ? this.api.update(Number(id), fields) : this.api.create({ ...fields, stockId });
+    const saved$ = id
+      ? this.api.update(Number(id), fields)
+      : this.api.create({ ...fields, stockId });
     saved$
       .pipe(
         switchMap((produit) =>

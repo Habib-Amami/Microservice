@@ -311,6 +311,12 @@ scripts/compose-stack.sh quality   # = docker compose --profile quality up -d
   need URLs reachable from the internet (or a self-hosted runner on your
   network).
 
+  The ordinary CI jobs already enforce the build and tests, publish JaCoCo
+  coverage (per-module artifacts plus a log summary), run frontend ESLint and
+  Prettier checks, and run a separate CodeQL workflow for Java and
+  JavaScript/TypeScript. Dependabot watches Maven, npm, GitHub Actions, Docker
+  and Compose dependencies.
+
 ## 7. Troubleshooting
 
 | Symptom | Check |

@@ -211,9 +211,11 @@ Pop-Location
 ```
 
 On Linux/macOS use `./mvnw -B verify` in each Maven folder. CI runs the same
-seven Maven modules plus the frontend on every push. Tests that use
-Testcontainers require a working Docker Engine; a successful compile alone
-does not verify database migrations or service startup.
+seven Maven modules plus frontend lint, formatting, build and unit tests on
+every push, publishes JaCoCo coverage reports and runs CodeQL; Dependabot keeps
+dependencies current. Tests that use Testcontainers require a working Docker
+Engine; a successful compile alone does not verify database migrations or
+service startup.
 
 ## Common troubleshooting
 

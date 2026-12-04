@@ -61,6 +61,36 @@ jobs:
         working-directory: ${{ matrix.module }}
         run: ./mvnw -B -ntp verify
 
+      - name: Coverage summary
+        working-directory: ${{ matrix.module }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          for path in sorted(glob.glob("**/target/site/jacoco/jacoco.xml", recursive=True)):
+              root = ET.parse(path).getroot()
+              counters = {c.get("type"): c for c in root.findall("counter")}
+
+              def pct(counter):
+                  if counter is None:
+                      return "n/a"
+                  missed = int(counter.get("missed", 0))
+                  covered = int(counter.get("covered", 0))
+                  total = missed + covered
+                  return f"{covered / total * 100:.1f}% ({covered}/{total})" if total else "n/a"
+
+              print(f"{path}: lines {pct(counters.get('LINE'))}, branches {pct(counters.get('BRANCH'))}")
+          PY
+
+      - name: Upload JaCoCo report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-${{ strategy.job-index }}
+          path: '**/target/site/jacoco/'
+          if-no-files-found: ignore
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
@@ -79,6 +109,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
 
       - name: Build
         run: npm run build

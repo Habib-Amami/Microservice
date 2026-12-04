@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FormControl, FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { NotificationService } from '../../core/services/notification.service';
@@ -9,6 +10,13 @@ import ProduitForm from './produit-form';
 
 @Component({ template: '' })
 class StubRoute {}
+
+type ProduitFormGroup = FormGroup<{
+  codeProduit: FormControl<string>;
+  libelleProduit: FormControl<string>;
+  prix: FormControl<number>;
+  stockId: FormControl<number | null>;
+}>;
 
 describe('ProduitForm', () => {
   const stocks = [{ idStock: 1, libelleStock: 'Main warehouse', qte: 10, qteMin: 2 }];
@@ -42,7 +50,7 @@ describe('ProduitForm', () => {
     const fixture = TestBed.createComponent(ProduitForm);
     fixture.detectChanges();
     const component = fixture.componentInstance as unknown as {
-      form: any;
+      form: ProduitFormGroup;
       submit: () => void;
     };
     return { fixture, form: component.form, submit: () => component.submit(), produitService };
