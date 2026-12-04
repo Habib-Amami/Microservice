@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.m2/repository \
     mvn -B -ntp -f ${MODULE}/pom.xml -Dmaven.test.skip=true package \
  && java -Djarmode=layertools -jar ${MODULE}/target/*.jar extract --destination /extracted
 
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 WORKDIR /app
 # Order matters for layer caching: dependencies change rarely, application
 # code changes often.
