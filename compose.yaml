@@ -43,7 +43,7 @@ services:
   # --------------------------------------------------------------- event store
   axon-server:
     restart: unless-stopped
-    image: axoniq/axonserver:2026.1.8
+    image: axoniq/axonserver:2026.1.9
     container_name: achat-axon-server
     environment:
       AXONIQ_AXONSERVER_NAME: achat-axon-server
@@ -385,7 +385,7 @@ services:
 
   loki:
     restart: unless-stopped
-    image: grafana/loki:3.6.22
+    image: grafana/loki:3.7.11
     container_name: achat-loki
     command: -config.file=/etc/loki/local-config.yaml
     volumes:
@@ -409,7 +409,7 @@ services:
 
   grafana:
     restart: unless-stopped
-    image: grafana/grafana:12.4.15
+    image: grafana/grafana:12.4.17
     container_name: achat-grafana
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
@@ -449,7 +449,7 @@ services:
 
   sonarqube:
     restart: unless-stopped
-    image: sonarqube:26.10.0.133078-community
+    image: sonarqube:26.12.0.136340-community
     container_name: achat-sonarqube
     environment:
       SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonarqube
@@ -471,7 +471,7 @@ services:
 
   nexus:
     restart: unless-stopped
-    image: sonatype/nexus3:3.97.3
+    image: sonatype/nexus3:3.99.1
     container_name: achat-nexus
     environment:
       INSTALL4J_ADD_VM_PARAMS: "-Xms512m -Xmx1200m"
